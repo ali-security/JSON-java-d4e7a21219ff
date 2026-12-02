@@ -117,4 +117,36 @@ public class Util {
             );
         }
     }
+
+    /**
+     * Runs the given code on a dedicated thread with a large (8 MB) stack and
+     * reports what it threw. Tests that parse deeply nested documents use this
+     * so their outcome does not depend on the stack size of the thread running
+     * the tests, since the tests may be run with a small stack (for example
+     * -Xss512k).
+     * @param runnable the code to run
+     * @return the Throwable thrown by the code, or <code>null</code> if it
+     *  completed normally
+     */
+    public static Throwable throwableFromLargeStack(final Runnable runnable) {
+        final Throwable[] thrown = new Throwable[1];
+        Thread thread = new Thread(null, new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    runnable.run();
+                } catch (Throwable t) {
+                    thrown[0] = t;
+                }
+            }
+        }, "large-stack-test", 8L * 1024 * 1024);
+        thread.start();
+        try {
+            thread.join();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError("Interrupted while waiting for the large stack thread: " + e);
+        }
+        return thrown[0];
+    }
 }
